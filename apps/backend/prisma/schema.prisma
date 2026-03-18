@@ -1,0 +1,253 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserRole {
+  ADMIN
+  TEACHER
+  ACCOUNTANT
+  PARENT
+  STUDENT
+}
+
+enum UserStatus {
+  ACTIVE
+  INACTIVE
+  SUSPENDED
+}
+
+enum Grade {
+  GRADE_1
+  GRADE_2
+  GRADE_3
+  GRADE_4
+  GRADE_5
+  GRADE_6
+  GRADE_7
+  GRADE_8
+  GRADE_9
+  GRADE_10
+  GRADE_11
+  GRADE_12
+}
+
+enum CourseStatus {
+  ACTIVE
+  INACTIVE
+  COMPLETED
+}
+
+enum PaymentStatus {
+  PENDING
+  COMPLETED
+  FAILED
+  REFUNDED
+}
+
+enum PaymentMethod {
+  CASH
+  CARD
+  BANK_TRANSFER
+  UPI
+  CHEQUE
+}
+
+enum AttendanceStatus {
+  PRESENT
+  ABSENT
+  LATE
+  EXCUSED
+}
+
+enum EnrollmentStatus {
+  ACTIVE
+  COMPLETED
+  DROPPED
+}
+
+model User {
+  id            String     @id @default(uuid())
+  email         String     @unique
+  password      String
+  firstName     String
+  lastName      String
+  phone         String?
+  role          UserRole
+  status        UserStatus @default(ACTIVE)
+  avatar        String?
+  emailVerified Boolean    @default(false)
+  
+  resetToken       String?
+  resetTokenExpiry DateTime?
+  
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  
+  student     Student?
+  teacher     Teacher?
+  parent      Parent?
+  accountant  Accountant?
+  
+  @@index([email])
+  @@index([role])
+}
+
+model Student {
+  id               String   @id @default(uuid())
+  userId           String   @unique
+  parentId         String?
+  dateOfBirth      DateTime
+  grade            Grade
+  address          String?
+  emergencyContact String?
+  enrollmentDate   DateTime @default(now())
+  
+  user        User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  parent      Parent?      @relation(fields: [parentId], references: [id])
+  enrollments Enrollment[]
+  attendance  Attendance[]
+  payments    Payment[]
+  
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  
+  @@index([userId])
+  @@index([parentId])
+  @@index([grade])
+}
+
+model Teacher {
+  id           String  @id @default(uuid())
+  userId       String  @unique
+  subject      String?
+  qualification String?
+  experience   Int?
+  
+  user    User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  courses Course[]
+  
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  
+  @@index([userId])
+}
+
+model Parent {
+  id         String  @id @default(uuid())
+  userId     String  @unique
+  occupation String?
+  
+  user     User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  students Student[]
+  
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  
+  @@index([userId])
+}
+
+model Accountant {
+  id     String @id @default(uuid())
+  userId String @unique
+  
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  
+  @@index([userId])
+}
+
+model Course {
+  id          String       @id @default(uuid())
+  name        String
+  description String?
+  teacherId   String
+  grade       Grade
+  subject     String
+  status      CourseStatus @default(ACTIVE)
+  startDate   DateTime
+  endDate     DateTime?
+  schedule    String?
+  maxStudents Int?
+  fee         Float
+  
+  teacher     Teacher      @relation(fields: [teacherId], references: [id])
+  enrollments Enrollment[]
+  attendance  Attendance[]
+  payments    Payment[]
+  
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  
+  @@index([teacherId])
+  @@index([grade])
+  @@index([status])
+}
+
+model Enrollment {
+  id         String           @id @default(uuid())
+  studentId  String
+  courseId   String
+  enrolledAt DateTime         @default(now())
+  status     EnrollmentStatus @default(ACTIVE)
+  
+  student Student @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  course  Course  @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  
+  @@unique([studentId, courseId])
+  @@index([studentId])
+  @@index([courseId])
+}
+
+model Attendance {
+  id        String           @id @default(uuid())
+  studentId String
+  courseId  String
+  date      DateTime
+  status    AttendanceStatus
+  notes     String?
+  
+  student Student @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  course  Course  @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  
+  @@unique([studentId, courseId, date])
+  @@index([studentId])
+  @@index([courseId])
+  @@index([date])
+}
+
+model Payment {
+  id            String        @id @default(uuid())
+  studentId     String
+  courseId      String
+  amount        Float
+  status        PaymentStatus @default(PENDING)
+  method        PaymentMethod
+  transactionId String?
+  paidAt        DateTime?
+  dueDate       DateTime
+  notes         String?
+  
+  student Student @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  course  Course  @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  
+  @@index([studentId])
+  @@index([courseId])
+  @@index([status])
+  @@index([dueDate])
+}
